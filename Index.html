@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race Director Sim — v4.2.0 beta</title>
+<style>
+  :root{
+    --bg:#0b142a; --panel:#0f1730; --stroke:#27406f;
+    --text:#eaf0ff; --muted:#b7c3d9; --accent:#e10600; --ok:#00e676; --warn:#ffd600;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:#0b142a;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+  #scene{position:fixed;inset:0;background:radial-gradient(70% 70% at 50% 40%, #5f83b6 0%, #2b3c5f 60%, #0b142a 100%)}
+  /* HUD */
+  .hud{position:fixed;inset:0;pointer-events:none}
+  .topbar{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;pointer-events:auto}
+  .card{background:rgba(15,23,48,.92);border:1px solid var(--stroke);backdrop-filter:saturate(1.1) blur(2px);border-radius:12px;padding:10px}
+  .title{font-weight:800}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button, select{background:#172448;border:1px solid var(--stroke);color:var(--text);padding:8px 10px;border-radius:10px;cursor:pointer}
+  button:hover{filter:brightness(1.1)} button:active{transform:scale(.98)}
+  .flag{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--stroke);background:#172448}
+  .dot{width:14px;height:14px;border-radius:3px;border:1px solid #0008}
+  .green{background:#00e676}.yellow{background:#ffd600}.red{background:#ff1744}
+  .sc{background:linear-gradient(45deg,#ffd600 50%,#000 50%);border:1px solid #000}
+  .right{display:flex;gap:8px;align-items:center}
+  .stack{display:flex;flex-direction:column;gap:8px}
+  .notice{position:absolute;left:12px;bottom:12px;right:12px;pointer-events:auto}
+  .msg{background:#0f1730;border:1px dashed #5576b8;padding:10px;border-radius:12px;min-height:42px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .table{max-height:220px;overflow:auto}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:6px;border-top:1px solid #223a64}
+  th{position:sticky;top:0;background:#13203b}
+  .pill{padding:6px 10px;border-radius:999px;border:1px solid var(--stroke);background:#172448}
+  /* Menu */
+  #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(80% 80% at 50% 40%, #1a2744 0%, #0b142a 70%);z-index:10}
+  .menuCard{width:min(980px,96vw)}
+  .banner{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(120deg,#1d2c52,#14264a 55%, #1a2238);border:1px solid #2a3f70;border-radius:14px;padding:14px}
+  .btnPrimary{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:12px 16px;font-weight:800}
+  .menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .wip{opacity:.7}
+  @media (max-width:980px){
+    .menuGrid{grid-template-columns:1fr}
+    .grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<!-- MENU -->
+<div id="menu">
+  <div class="menuCard">
+    <div class="banner">
+      <div>
+        <div class="title" style="font-size:28px;">Race Director Sim — v4.2.0 beta</div>
+        <div class="pill" style="margin-top:6px">Nuovo motore <b>3D</b>, Telecamera libera, Race Chaos, Pit Crew Live</div>
+      </div>
+      <div class="row">
+        <button id="btnTutorial" class="pill" type="button">📘 Tutorial</button>
+        <button id="btnPlayNow" class="btnPrimary" type="button">Gioca ora</button>
+      </div>
+    </div>
+
+    <div class="menuGrid">
+      <div class="card stack">
+        <div class="title">Impostazioni gara</div>
+        <div class="grid">
+          <label class="stack">
+            <span style="font-size:12px;color:#b7c3d9">Giri</span>
+            <select id="optLaps"><option>5</option><option>7</option><option selected>10</option><option>15</option><option>20</option><option>25</option></select>
+          </label>
+          <label class="stack">
+            <span style="font-size:12px;color:#b7c3d9">Pista</span>
+            <select id="optTrack">
+              <option value="imola">Imola</option>
+              <option value="monza">Monza</option>
+              <option value="monaco">Monaco</option>
+              <option value="abudhabi">Abu Dhabi</option>
+            </select>
+          </label>
+          <label class="stack">
+            <span style="font-size:12px;color:#b7c3d9">Meteo</span>
+            <select id="optWeather">
+              <option value="auto" selected>Automatico</option>
+              <option value="sunny">Sole</option>
+              <option value="cloudy">Nuvoloso</option>
+              <option value="rain">Pioggia</option>
+            </select>
+          </label>
+          <label class="stack">
+            <span style="font-size:12px;color:#b7c3d9">Difficoltà</span>
+            <select id="optDiff">
+              <option value="easy">Facile</option>
+              <option value="med" selected>Media</option>
+              <option value="hard">Difficile</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <button id="btnStart" class="btnPrimary" type="button">🎮 Gioca</button>
+          <span class="pill">UI mobile ottimizzata</span>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <div class="title">Modalità extra</div>
+        <div class="row">
+          <button id="btnCareer" class="pill wip" type="button">🏆 Carriera (WIP)</button>
+          <button id="btnStory" class="pill wip" type="button">📖 Story Mode (WIP)</button>
+          <button id="btnChaos" class="pill" type="button">⚡ Race Chaos: ON</button>
+        </div>
+        <div class="mini">Nella beta Carriera/Story mostrano anteprima; Race Chaos è attivo in gara.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div class="hud">
+  <div class="topbar">
+    <div class="card row" style="gap:12px">
+      <span class="title">Race Director Sim 3D</span>
+      <span class="flag"><span class="dot green" id="dotFlag"></span><span id="flagText">GREEN</span></span>
+      <span class="pill">Giro: <b id="lapNow">1</b>/<b id="lapMax">10</b></span>
+      <span class="pill">Meteo: <b id="hudWeather">Auto</b></span>
+      <span class="pill">SC: <b id="hudSC">Off</b></span>
+      <span class="pill">Punteggio: <b id="hudScore">0</b></span>
+    </div>
+    <div class="card right">
+      <button id="btnCamFree" title="Telecamera libera">🎥 Libera</button>
+      <button id="btnCamFollow" title="Segui un'auto">🚗 Spettatore</button>
+      <select id="followSelect" title="Scegli auto"></select>
+    </div>
+  </div>
+
+  <div class="topbar" style="top:auto;bottom:12px;align-items:stretch">
+    <div class="card" style="flex:1;min-width:280px">
+      <div class="row" style="justify-content:space-between">
+        <div class="title">Controlli Direzione Gara</div>
+        <div class="row">
+          <button id="btnGreen">🟩 Verde</button>
+          <button id="btnYellow">🟨 Gialla</button>
+          <button id="btnSC">🚗 Safety Car</button>
+          <button id="btnRed">🟥 Rossa</button>
+          <button id="btnRestart">🔁 Nuova</button>
+        </div>
+      </div>
+      <div class="grid" style="margin-top:8px">
+        <div class="table">
+          <table>
+            <thead><tr><th>#</th><th>Team</th><th style="text-align:right">Pilota</th><th style="text-align:right">Giro</th><th style="text-align:right">Gap</th></tr></thead>
+            <tbody id="tblBody"></tbody>
+          </table>
+        </div>
+        <div class="stack">
+          <div class="msg" id="messageBox">Pronto.</div>
+          <div class="row">
+            <button id="btnPenalty5">+5s</button>
+            <button id="btnPenalty10">+10s</button>
+            <button id="btnPenaltyDT">Drive-Through</button>
+            <button id="btnPenaltySG">Stop&Go 10s</button>
+            <button id="btnPenaltyBlack">Bandiera Nera</button>
+            <select id="penaltyTarget"></select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- THREE.JS -->
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.157.0/build/three.module.js';
+import {OrbitControls} from 'https://unpkg.com/three@0.157.0/examples/jsm/controls/OrbitControls.js';
+
+const $=id=>document.getElementById(id);
+
+/* ============ SCENA 3D ============ */
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(devicePixelRatio);
+renderer.shadowMap.enabled = true;
+document.querySelector('#scene').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x22334f, 0.0022);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 5000);
+camera.position.set(0, 250, 420);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = .06;
+controls.maxPolarAngle = Math.PI*0.495; // top-down-ish
+
+// Luci
+const hemi = new THREE.HemisphereLight(0xbfd7ff, 0x223344, .9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+sun.position.set(400, 600, 200); sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+scene.add(sun);
+
+// Cielo + terreno
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(4000, 4000),
+  new THREE.MeshStandardMaterial({color:0x0d3a2a, roughness:.9, metalness:0})
+);
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+
+const crowdPlanes = [];
+function makeGrandstand(z, color=0x1b243a){
+  const w=800, h=80;
+  const geo = new THREE.PlaneGeometry(w,h);
+  const mat = new THREE.MeshBasicMaterial({color, transparent:true, opacity:.9});
+  const plane = new THREE.Mesh(geo, mat);
+  plane.position.set(0, h*0.5, z);
+  scene.add(plane); crowdPlanes.push(plane);
+  // pannello colorato
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(160,16), new THREE.MeshBasicMaterial({color:0x66ccff}));
+  panel.position.set(-w/3, h*0.95, z-1); scene.add(panel);
+}
+makeGrandstand(-700); makeGrandstand(-1000); makeGrandstand(-1300);
+
+/* ============ COSTRUTTORI PISTA ============ */
+function curveFromPoints(arr){
+  const pts = arr.map(([x,z])=>new THREE.Vector3(x,0,z));
+  return new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.12);
+}
+
+// Punti pista (unità in metri “di fantasia”)
+const TRACKS = {
+  imola: [[-600,-900],[-200,-900],[300,-820],[560,-650],[620,-340],[380,-120],[80,-20],[-180,180],[-260,460],[-420,720],[-780,820],[-980,660],[-920,340],[-700,80],[-420,-40],[-160,-240],[-40,-520],[-120,-760],[-360,-900],[-600,-900]],
+  monza: [[900,-900],[200,-900],[-300,-820],[-680,-560],[-760,-240],[-520,20],[-160,20],[380,-60],[760,80],[840,360],[540,700],[100,860],[-320,860],[-760,660],[-860,360],[-620,80],[-180,-100],[380,-180],[960,-320],[1000,-600],[900,-900]],
+  monaco: [[-800,-350],[-520,-460],[-100,-520],[160,-480],[300,-380],[360,-200],[250,-20],[20,100],[-220,160],[-480,180],[-620,300],[-600,520],[-360,660],[-40,720],[220,640],[440,460],[600,240],[700,0],[760,-220],[540,-360],[160,-440],[-240,-400],[-560,-360],[-800,-350]],
+  abudhabi: [[-800,-600],[-360,-700],[120,-720],[520,-600],[760,-340],[820,-20],[700,240],[460,400],[120,460],[-320,420],[-620,280],[-760,80],[-680,-120],[-520,-320],[-260,-460],[80,-520],[460,-420],[680,-180],[620,40],[420,200],[180,280],[-160,260],[-520,160],[-700,-40],[-780,-300],[-800,-600]]
+};
+
+// Genera mesh strada come tubo piatto
+function buildTrack(key){
+  const curve = curveFromPoints(TRACKS[key]);
+  const tube = new THREE.TubeGeometry(curve, 600, 28, 16, true);
+  const roadMat = new THREE.MeshStandardMaterial({color:0x5a76ad, roughness:.95, metalness:0});
+  const mesh = new THREE.Mesh(tube, roadMat); mesh.receiveShadow = true; mesh.castShadow = false;
+  // tratteggio centrale: linee
+  const lineGeo = new THREE.TubeGeometry(curve, 300, 1.2, 8, true);
+  const line = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({color:0xcfd9f6}));
+  scene.add(line);
+  scene.add(mesh);
+  // bordo cordoli
+  const borderGeo = new THREE.TubeGeometry(curve, 300, 31, 32, true);
+  const border = new THREE.Mesh(borderGeo, new THREE.MeshBasicMaterial({color:0x2c3f66, wireframe:true, opacity:.15, transparent:true}));
+  scene.add(border);
+  return {curve, mesh, line, border};
+}
+
+// Pit semplice parallelo alla partenza
+function buildPit(curve){
+  const entryT = 0.02, exitT = 0.12;
+  const p1 = curve.getPointAt(entryT), p2 = curve.getPointAt(exitT);
+  const dir = curve.getTangentAt(entryT);
+  const offset = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(60);
+  const p1o = p1.clone().add(offset), p2o = p2.clone().add(offset);
+  const pitCurve = new THREE.CatmullRomCurve3([p1, p1o, p2o, p2], false);
+  const pitGeo = new THREE.TubeGeometry(pitCurve, 60, 16, 12, false);
+  const pit = new THREE.Mesh(pitGeo, new THREE.MeshStandardMaterial({color:0x2a3f70, roughness:.9}));
+  scene.add(pit);
+  // box stall (6)
+  const stalls=[];
+  for(let i=0;i<6;i++){
+    const t = entryT + (exitT-entryT) * ((i+0.5)/6);
+    const base = curve.getPointAt(t).clone().add(offset);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(10,2,20), new THREE.MeshStandardMaterial({color:0xcfe2ff}));
+    m.position.copy(base).y = 1; scene.add(m); stalls.push(m.position.clone());
+  }
+  return {pitCurve, entryT, exitT, stalls};
+}
+
+/* ============ PARCO AUTO ============ */
+const COLORS = [0xe10600,0x00d2be,0x0600ef,0xff9800,0x2b2d42,0x00c853,0x8e24aa,0xffd600,0xff1744,0x40c4ff,0x64ffda,0xb388ff];
+const TEAMS  = ["Argon","Tempest","Falconet","Quartz","Aquila GP","Helios","Vortex","Zenith","Volta","Orion","Nebula","Artemis"];
+
+function makeCar(color=0xe10600, number=11){
+  const g = new THREE.Group();
+  // corpo
+  const body = new THREE.Mesh(new THREE.BoxGeometry(30,6,10), new THREE.MeshStandardMaterial({color, metalness:.2, roughness:.6}));
+  body.castShadow = true; g.add(body);
+  // ali
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(10,2,16), new THREE.MeshStandardMaterial({color:0xe4e8f2}),).position.set(-18,2,0));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(8,2,14), new THREE.MeshStandardMaterial({color:0xcfd6e6}),).position.set(18,2,0));
+  // halo/cockpit
+  const cockpit = new THREE.Mesh(new THREE.BoxGeometry(8,6,6), new THREE.MeshStandardMaterial({color:0x0f141c}));
+  cockpit.position.set(0,4,0); g.add(cockpit);
+  // gomme
+  const tireMat = new THREE.MeshStandardMaterial({color:0x111111, roughness:.7});
+  const r=3.5; const tgeo = new THREE.CylinderGeometry(r, r, 3, 16);
+  function wheel(x,z){ const m=new THREE.Mesh(tgeo, tireMat); m.rotation.z = Math.PI/2; m.position.set(x, -1, z); m.castShadow=true; g.add(m); }
+  wheel(-8,-6); wheel(-8,6); wheel(10,-6); wheel(10,6);
+  // numero (billboard)
+  const canvas = document.createElement('canvas'); canvas.width=64; canvas.height=64;
+  const ctx = canvas.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,64,64); ctx.fillStyle='#111'; ctx.font='bold 36px monospace';
+  const s = String(number); const w = ctx.measureText(s).width; ctx.fillText(s,(64-w)/2,44);
+  const tex = new THREE.CanvasTexture(canvas);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(10,10), new THREE.MeshBasicMaterial({map:tex, transparent:true}));
+  plate.position.set(0,7,0); g.add(plate);
+
+  g.userData = {number};
+  return g;
+}
+
+/* ============ GARA ============ */
+let track, pitData, cars=[], safetyCar=null, curve=null;
+let maxLap = 10, flag='GREEN', score=0, running=false, raceOver=false;
+let weather='auto', chaos=true;
+let nextIncidentAt=0, incident=null, __incId=0;
+let nextChaosAt=0, blackout=false;
+
+function resetScene(){
+  // pulisci
+  for(let i=scene.children.length-1;i>=0;i--){
+    const obj = scene.children[i];
+    if(obj.isMesh && (obj.geometry.type.includes('Tube') || obj.geometry.type==='Line')) scene.remove(obj);
+  }
+  // pista
+  track = buildTrack(currentTrack);
+  curve = track.curve;
+  pitData = buildPit(curve);
+}
+
+function gridStart(){
+  cars.forEach(c=>scene.remove(c.mesh));
+  cars = [];
+  const diff = $('optDiff').value;
+  const baseMul = diff==='easy'?0.95: diff==='hard'?1.07:1.0;
+  for(let i=0;i<12;i++){
+    const mesh = makeCar(COLORS[i%COLORS.length], 11+i);
+    scene.add(mesh);
+    const speed = (0.06 + Math.random()*0.02) * baseMul; // param per delta t
+    cars.push({id:i, team:TEAMS[i%TEAMS.length], number:11+i, t:i*0.005, lap:1, finished:false, dsq:false, speed, mesh, inPit:false, nextPitLap:(maxLap<=10?5:7)+ (Math.random()<.5?0:1), penalties:[]});
+  }
+  // Safety car
+  if(safetyCar){ scene.remove(safetyCar.mesh); }
+  safetyCar = {t:0, mesh: makeCar(0xffd54f, 0), visible:false};
+  scene.add(safetyCar.mesh); safetyCar.mesh.visible=false;
+
+  // fill selects
+  const sel=$('followSelect'); sel.innerHTML=''; cars.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=`#${c.number} ${c.team}`; sel.appendChild(o); });
+  const sel2=$('penaltyTarget'); sel2.innerHTML=''; cars.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=`#${c.number} ${c.team}`; sel2.appendChild(o); });
+
+  updateLeaderboard();
+}
+
+function setWeather(mode){
+  if(mode==='auto'){
+    const r=Math.random(); weather = r<0.6?'sunny': r<0.85?'cloudy':'rain';
+  } else weather = mode;
+  $('hudWeather').textContent = weather==='sunny'?'Sole':weather==='cloudy'?'Nuvoloso':'Pioggia';
+  // luci
+  const t = weather==='sunny'?1.0: weather==='cloudy'?0.7:0.5;
+  sun.intensity = 1.0*t; hemi.intensity = 0.9*t;
+  scene.fog.density = 0.0022 + (weather==='rain'?0.001: weather==='cloudy'?0.0006:0);
+}
+
+function scheduleIncident(){ nextIncidentAt = performance.now() + (5000 + Math.random()*15000); } // 5–20s
+function scheduleChaos(){ nextChaosAt = performance.now() + (15000 + Math.random()*20000); } // 15–35s
+
+function msg(txt){ const box=$('messageBox'); box.innerHTML = txt; }
+
+function startRace(){
+  running=false; raceOver=false; flag='GREEN'; score=0; blackout=false;
+  $('hudScore').textContent='0'; $('hudSC').textContent='Off';
+  $('dotFlag').className='dot green'; $('flagText').textContent='GREEN';
+  maxLap = parseInt($('optLaps').value,10); $('lapMax').textContent=maxLap;
+  setWeather($('optWeather').value);
+  resetScene(); gridStart();
+  scheduleIncident(); if(chaos) scheduleChaos();
+  running=true; msg("🏁 Via! (Spazio: ruota camera, SC/flags dai bottoni)");
+}
+
+let currentTrack = 'imola';
+
+function updateCars(dt){
+  const grip = weather==='sunny'?1: weather==='cloudy'?0.94:0.82;
+  const mulFlag = flag==='RED'?0: flag==='SC'?0.45: flag==='YELLOW'?0.65:1;
+  const mul = grip * mulFlag * (blackout?0.7:1);
+  const leadMeters = (c)=> (c.lap-1)*1e6 + c.t*1e6; // ordine approssimativo
+
+  const pitCad = maxLap<=10?5:7;
+
+  cars.forEach(c=>{
+    if(c.finished || c.dsq) return;
+
+    if(flag==='RED') return;
+
+    // pit logic
+    if(!c.inPit && c.lap===c.nextPitLap){
+      // se è vicino all'entry porta in pit
+      if(c.t > pitData.entryT-0.01 && c.t < pitData.entryT+0.02){
+        c.inPit = true; c.pitTimer = 2.5 + Math.random()*1.5; // 2.5–4s
+        c.pitPhase = 'entry';
+      }
+    }
+
+    if(c.inPit){
+      if(c.pitPhase==='entry'){
+        // scorri verso pitCurve
+        c.t += c.speed*dt*0.2;
+        if(c.t>=pitData.entryT){ c.pitPhase='stop'; c.mesh.position.copy(pitData.stalls[c.id%pitData.stalls.length]); }
+      }else if(c.pitPhase==='stop'){
+        c.pitTimer -= dt;
+        // pit crew live (pallini attorno)
+        if(!c.crew){
+          c.crew = [];
+          for(let i=0;i<6;i++){
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(2,2,6,12), new THREE.MeshStandardMaterial({color:0xcccccc}));
+            m.position.copy(c.mesh.position).add(new THREE.Vector3(Math.cos(i*Math.PI/3)*6,0,Math.sin(i*Math.PI/3)*6));
+            scene.add(m); c.crew.push(m);
+          }
+        }else{ c.crew.forEach((m,i)=>{ m.position.y = 1 + Math.sin(performance.now()/160 + i)*0.6; }); }
+        if(c.pitTimer<=0){ c.pitPhase='exit'; c.crew.forEach(m=>scene.remove(m)); c.crew=null; c.nextPitLap += pitCad + (Math.random()<.5?0:1); }
+      }else if(c.pitPhase==='exit'){
+        c.t += c.speed*dt*0.25;
+        if(c.t>=pitData.exitT){ c.inPit=false; c.pitPhase=null; }
+      }
+    }else{
+      c.t += c.speed*mul*dt;
+    }
+
+    if(c.t>=1){ c.t-=1; c.lap++; if(c.lap>maxLap){ c.finished=true; } }
+
+    // posa su curva
+    const p = curve.getPointAt(c.t); const n = curve.getTangentAt(c.t);
+    c.mesh.position.copy(p); c.mesh.position.y = 3;
+    const yaw = Math.atan2(n.x, n.z);
+    c.mesh.rotation.set(0, yaw, 0);
+  });
+
+  if(cars.every(c=>c.finished || c.dsq)){ running=false; raceOver=true; msg("🏁 <b>FINE GARA</b> — premi Nuova per ricominciare"); }
+  updateLeaderboard();
+  $('lapNow').textContent = Math.max(...cars.map(c=>c.lap));
+}
+
+function updateLeaderboard(){
+  const tb=$('tblBody');
+  const order=cars.slice().sort((a,b)=> a.lap!==b.lap ? b.lap-a.lap : (a.t<b.t?1:-1));
+  const lead = order[0];
+  tb.innerHTML = order.map((c,i)=>{
+    const gap = (c===lead)?'—' : ( (lead.lap-c.lap)>=1 ? `+${lead.lap-c.lap} lap` : `+${Math.round((lead.t - c.t)*1000)} ms`);
+    return `<tr><td>${i+1}</td><td>${c.team}</td><td style="text-align:right">#${c.number}</td><td style="text-align:right">${c.lap}/${maxLap}</td><td style="text-align:right">${gap}</td></tr>`;
+  }).join('');
+}
+
+/* ============ INCIDENTI & CHAOS ============ */
+function tryIncident(){
+  if(performance.now()<nextIncidentAt || flag==='RED') return;
+  const types = [
+    {type:'Spin', rec:'YELLOW', msg:'Testacoda, riparte'},
+    {type:'Debris', rec:'YELLOW', msg:'Detriti in pista'},
+    {type:'Crash', rec:'SC', msg:'Auto ferma in zona pericolosa'},
+    {type:'BigCrash', rec:'RED', msg:'Barriere da ripristinare'}
+  ];
+  const pick = types[Math.floor(Math.random()*types.length)];
+  const active = cars.filter(c=>!c.finished && !c.dsq);
+  const victim = active.length? active[Math.floor(Math.random()*active.length)] : null;
+
+  incident = {...pick, carId:victim?victim.id:null};
+  const carTxt = victim? ` (#${victim.number} ${victim.team})` : '';
+  msg(`⚠️ <b>INCIDENTE</b>: ${pick.type}${carTxt} — <i>${pick.msg}</i> <span style="color:#9fb6ff">(Consiglio: ${pick.rec})</span>`);
+  const myId = ++__incId;
+  setTimeout(()=>{
+    if(myId!==__incId) return;
+    msg(`${$('messageBox').innerHTML}<br>✅ ${pick.rec==='SC'?'Safety Car rientra, ':''}metti la bandiera verde`);
+  }, 3000+Math.random()*2000);
+
+  scheduleIncident();
+}
+
+function tryChaos(){
+  if(!chaos || performance.now()<nextChaosAt) return;
+  const r = Math.random();
+  if(r<0.33){
+    // Temporale
+    weather='rain'; $('hudWeather').textContent='Pioggia';
+    scene.fog.density = 0.003; sun.intensity=0.5; hemi.intensity=0.5;
+    msg('⛈️ <b>Temporale improvviso!</b> Grip ridotto.'); 
+  }else if(r<0.66){
+    // Blackout
+    blackout=true; sun.intensity=0.25; hemi.intensity=0.2;
+    msg('💡 <b>Black-out parziale luci!</b> Visibilità ridotta.');
+    setTimeout(()=>{ blackout=false; sun.intensity=0.9; hemi.intensity=0.8; }, 6000);
+  }else{
+    // Incidente multiplo (2 auto rallentano)
+    const active = cars.filter(c=>!c.finished && !c.dsq);
+    active.sort(()=>Math.random()-.5).slice(0,2).forEach(c=>{ c.speed *= 0.5; setTimeout(()=>c.speed*=2, 6000); });
+    msg('💥 <b>Contatto multiplo</b> nel gruppo! Attenzione bandiere.');
+  }
+  scheduleChaos();
+}
+
+/* ============ SAFETY CAR & BANDIERE ============ */
+function setFlag(f){
+  flag=f;
+  $('flagText').textContent = f;
+  $('dotFlag').className = 'dot ' + (f==='GREEN'?'green': f==='YELLOW'?'yellow': f==='RED'?'red':'sc');
+  if(f==='SC'){ safetyCar.visible=true; safetyCar.mesh.visible=true; $('hudSC').textContent='On'; }
+  else { safetyCar.visible=false; safetyCar.mesh.visible=false; $('hudSC').textContent='Off'; }
+  if(incident) incident=null; // la logica messaggio verde arriverà comunque
+}
+
+/* ============ CAMERE ============ */
+let followId = 0, followMode = false;
+function setFollow(on){
+  followMode = on;
+  if(!on) { controls.enabled=true; }
+  else { controls.enabled=false; }
+}
+
+/* ============ INPUT & UI ============ */
+function bindUI(){
+  function safeStart(){ startRace(); $('menu').style.display='none'; }
+  ['btnPlayNow','btnStart'].forEach(id=>$(id).addEventListener('click', safeStart));
+  $('btnTutorial').addEventListener('click', ()=>alert(
+`Come si gioca:
+• Scegli giri/pista/meteo e premi Gioca.
+• Telecamera: "Libera" (muovi/zoom) o "Spettatore" (segue un'auto).
+• Bandiere: Verde/Gialla/SC/Rossa.
+• Race Chaos: eventi estremi casuali.
+• Pit Crew Live: pit automatici ogni 5/7 giri.
+Buon divertimento!`));
+  $('btnChaos').addEventListener('click', (e)=>{ chaos=!chaos; e.target.textContent = chaos?'⚡ Race Chaos: ON':'⚡ Race Chaos: OFF'; });
+  $('btnGreen').onclick=()=>setFlag('GREEN');
+  $('btnYellow').onclick=()=>setFlag('YELLOW');
+  $('btnSC').onclick=()=>setFlag('SC');
+  $('btnRed').onclick=()=>setFlag('RED');
+  $('btnRestart').onclick=()=>startRace();
+
+  $('btnCamFree').onclick=()=>setFollow(false);
+  $('btnCamFollow').onclick=()=>{ setFollow(true); followId=parseInt($('followSelect').value||0,10); };
+  $('followSelect').onchange=()=>{ followId=parseInt($('followSelect').value||0,10); };
+
+  // penalità: solo messaggio + marker sul pilota (beta)
+  function penalty(type, secs=0){
+    const id=parseInt($('penaltyTarget').value||0,10);
+    const c=cars.find(x=>x.id===id); if(!c) return;
+    c.penalties.push({type,secs});
+    msg(`📝 Penalità per #${c.number}: <b>${type}${secs?(' ('+secs+'s)'):''}</b>`);
+    // piccolo lampeggio sopra l'auto
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(3,12,12), new THREE.MeshBasicMaterial({color:0xff4444}));
+    marker.position.copy(c.mesh.position).y+=16; scene.add(marker);
+    setTimeout(()=>scene.remove(marker), 1500);
+  }
+  $('btnPenalty5').onclick=()=>penalty('+5s',5);
+  $('btnPenalty10').onclick=()=>penalty('+10s',10);
+  $('btnPenaltyDT').onclick=()=>penalty('Drive-Through',0);
+  $('btnPenaltySG').onclick=()=>penalty('Stop&Go 10s',10);
+  $('btnPenaltyBlack').onclick=()=>{ const id=parseInt($('penaltyTarget').value||0,10); const c=cars.find(x=>x.id===id); if(c){ c.dsq=true; msg(`⛔ DSQ (Bandiera Nera) per #${c.number}`);} };
+
+  // WIP
+  $('btnCareer').onclick=()=>alert('Carriera: anteprima — progressi, reputazione, obiettivi. In arrivo!');
+  $('btnStory').onclick=()=>alert('Story Mode: anteprima — gare con trama e scelte. In arrivo!');
+}
+bindUI();
+
+/* ============ LOOP ============ */
+let last=performance.now();
+function animate(now=performance.now()){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+
+  if(running){
+    updateCars(dt);
+    tryIncident();
+    tryChaos();
+    // safety car anim
+    if(safetyCar.visible){
+      safetyCar.t = (safetyCar.t + 0.03*dt) % 1;
+      const p = curve.getPointAt(safetyCar.t), n = curve.getTangentAt(safetyCar.t);
+      safetyCar.mesh.position.copy(p); safetyCar.mesh.position.y=5;
+      safetyCar.mesh.rotation.y = Math.atan2(n.x,n.z);
+    }
+  }
+
+  // camera follow
+  if(followMode){
+    const car = cars.find(c=>c.id===followId) || cars[0];
+    if(car){
+      const target = car.mesh.position.clone();
+      const offset = new THREE.Vector3(0, 120, 180);
+      camera.position.lerp(target.clone().add(offset), 0.1);
+      camera.lookAt(target);
+    }
+  }else{
+    controls.update();
+  }
+
+  // tribune “che scorrono”
+  crowdPlanes.forEach((p,i)=>{ p.position.x -= (2+i*0.5); if(p.position.x<-1200) p.position.x = 1200; });
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+
+/* ============ RESIZE ============ */
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ============ AVVIO PREVIEW ============ */
+currentTrack = 'imola';
+resetScene();
+</script>
+</body>
+</html>
